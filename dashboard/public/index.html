@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Subagent Dashboard</title>
+<style>
+  :root {
+    --bg: #0b0d10;
+    --panel: #14171c;
+    --panel-2: #1a1e25;
+    --border: #262c36;
+    --text: #e6eaf0;
+    --muted: #8a93a3;
+    --accent: #4c9aff;
+    --ok: #3fb950;
+    --warn: #d29922;
+    --err: #f85149;
+    --pending: #6e7681;
+    --running: #4c9aff;
+    --review: #bc8cff;
+    --merged: #3fb950;
+    --blocked: #f85149;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header {
+    padding: 16px 24px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--panel);
+  }
+  header h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0.2px; }
+  header .parent { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .conn { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--err); }
+  .dot.on { background: var(--ok); }
+
+  main { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; padding: 16px 24px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+
+  .overall {
+    grid-column: 1 / -1;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .overall-row { display: flex; align-items: center; gap: 14px; }
+  .overall-pct { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 74px; }
+  .bar { flex: 1; height: 10px; background: var(--panel-2); border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--merged)); transition: width .25s ease; }
+  .overall-meta { display: flex; gap: 18px; margin-top: 10px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
+  .overall-meta b { color: var(--text); font-weight: 600; }
+
+  .section-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin: 0 0 10px 2px; }
+
+  .subtasks { display: flex; flex-direction: column; gap: 10px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .title-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .st-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .st-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge {
+    font-size: 11px; padding: 3px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.5px;
+    border: 1px solid transparent; white-space: nowrap;
+  }
+  .badge.pending  { background: rgba(110,118,129,.15); color: var(--pending); border-color: rgba(110,118,129,.35); }
+  .badge.running  { background: rgba(76,154,255,.12); color: var(--running); border-color: rgba(76,154,255,.4); }
+  .badge.review   { background: rgba(188,140,255,.12); color: var(--review);  border-color: rgba(188,140,255,.4); }
+  .badge.changes_requested { background: rgba(210,153,34,.15); color: var(--warn); border-color: rgba(210,153,34,.45); }
+  .badge.merged   { background: rgba(63,185,80,.12); color: var(--merged);  border-color: rgba(63,185,80,.4); }
+  .badge.blocked  { background: rgba(248,81,73,.12); color: var(--blocked); border-color: rgba(248,81,73,.4); }
+  .badge.escalated { background: rgba(248,81,73,.15); color: var(--err); border-color: rgba(248,81,73,.5); }
+
+  .card-body { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 12px; }
+  @media (max-width: 700px) { .card-body { grid-template-columns: 1fr; } }
+  .field .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; }
+  .field .val { color: var(--text); word-break: break-word; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .pct-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .pct-num { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); min-width: 36px; text-align: right; }
+  .mini-bar { flex: 1; height: 5px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
+  .mini-bar-fill { height: 100%; background: var(--accent); transition: width .25s ease; }
+  .mini-bar-fill.merged { background: var(--merged); }
+
+  .files { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .file-chip {
+    font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted);
+    background: var(--panel-2); padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border);
+  }
+  .file-chip .sign { color: var(--ok); margin-right: 4px; }
+  .file-chip .sign.del { color: var(--err); }
+
+  .status-msg { margin-top: 8px; color: var(--muted); font-size: 12px; font-style: italic; }
+
+  .events { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; max-height: 70vh; display: flex; flex-direction: column; }
+  .event-list { margin-top: 10px; overflow-y: auto; flex: 1; font-family: ui-monospace, monospace; font-size: 12px; }
+  .event { padding: 6px 0; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: 70px 60px 1fr; gap: 10px; align-items: baseline; }
+  .event:last-child { border-bottom: none; }
+  .event .time { color: var(--muted); font-size: 11px; }
+  .event .who { color: var(--accent); font-size: 11px; }
+  .event .msg { color: var(--text); word-break: break-word; white-space: pre-wrap; }
+  .event.review .who { color: var(--review); }
+  .event.error .msg { color: var(--err); }
+
+  .empty { color: var(--muted); font-style: italic; padding: 20px; text-align: center; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Subagent Dashboard</h1>
+    <div class="parent" id="parent-label">—</div>
+  </div>
+  <div class="conn"><span class="dot" id="conn-dot"></span><span id="conn-label">connecting…</span></div>
+</header>
+
+<main>
+
+  <div class="overall">
+    <div class="overall-row">
+      <div class="overall-pct" id="overall-pct">0%</div>
+      <div class="bar"><div class="bar-fill" id="overall-bar" style="width:0%"></div></div>
+    </div>
+    <div class="overall-meta" id="overall-meta">—</div>
+  </div>
+
+  <section>
+    <p class="section-title">Subtasks</p>
+    <div class="subtasks" id="subtasks"><div class="empty">Waiting for state…</div></div>
+  </section>
+
+  <aside class="events">
+    <p class="section-title">Activity</p>
+    <div class="event-list" id="events"><div class="empty">No events yet.</div></div>
+  </aside>
+
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const connDot = $('conn-dot'), connLabel = $('conn-label');
+
+function fmtTime(iso) {
+  if (!iso) return '—';
+  try {
+    const d = new Date(iso);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  } catch { return '—'; }
+}
+
+function renderState(s) {
+  if (!s) return;
+  $('parent-label').textContent = s.parent
+    ? `${s.parent.id} — ${s.parent.title || ''}${s.parent.branch ? '  ·  ' + s.parent.branch : ''}`
+    : '(no parent ticket set)';
+
+  const subtasks = s.subtasks || [];
+  // Overall percent: average of per-subtask percent, weighted equally.
+  // Merged subtasks are treated as 100; pending as 0; running/review as their reported percent.
+  let total = 0, merged = 0, running = 0, blocked = 0;
+  const sum = subtasks.reduce((acc, st) => {
+    const pct = st.status === 'merged' ? 100
+              : st.status === 'pending' ? 0
+              : (typeof st.percent === 'number' ? Math.max(0, Math.min(100, st.percent)) : 0);
+    if (st.status === 'merged') merged++;
+    else if (st.status === 'running' || st.status === 'review' || st.status === 'changes_requested') running++;
+    else if (st.status === 'blocked' || st.status === 'escalated') blocked++;
+    total++;
+    return acc + pct;
+  }, 0);
+  const overall = total ? Math.round(sum / total) : 0;
+  $('overall-pct').textContent = `${overall}%`;
+  $('overall-bar').style.width = `${overall}%`;
+  $('overall-meta').innerHTML = `
+    <span><b>${total}</b> subtasks</span>
+    <span><b>${merged}</b> merged</span>
+    <span><b>${running}</b> in flight</span>
+    <span><b>${blocked}</b> blocked</span>
+    <span style="margin-left:auto">updated ${fmtTime(s.updated_at)}</span>
+  `;
+
+  const host = $('subtasks');
+  if (!subtasks.length) {
+    host.innerHTML = `<div class="empty">No subtasks yet. Waiting for plan to be dispatched.</div>`;
+    return;
+  }
+  host.innerHTML = subtasks.map(st => {
+    const files = (st.files_touched || []).slice(0, 10).map(f => {
+      const added = typeof f.added === 'number' ? `+${f.added}` : '';
+      const removed = typeof f.removed === 'number' ? `−${f.removed}` : '';
+      const sign = added || removed
+        ? `<span class="sign">${added}</span>${removed ? `<span class="sign del">${removed}</span>` : ''}`
+        : '';
+      return `<span class="file-chip">${sign}${escapeHtml(f.path || String(f))}</span>`;
+    }).join('');
+    const more = (st.files_touched || []).length > 10
+      ? `<span class="file-chip">+${st.files_touched.length - 10} more</span>` : '';
+    const pct = st.status === 'merged' ? 100 : (typeof st.percent === 'number' ? st.percent : 0);
+    return `
+      <div class="card">
+        <div class="card-head">
+          <div class="title-row">
+            <span class="st-id">${escapeHtml(st.id)}</span>
+            <span class="st-title">${escapeHtml(st.title || '')}</span>
+          </div>
+          <span class="badge ${st.status || 'pending'}">${escapeHtml((st.status || 'pending').replace('_', ' '))}</span>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <div class="label">Agent</div>
+            <div class="val">${escapeHtml(st.agent || '—')}</div>
+          </div>
+          <div class="field">
+            <div class="label">Isolation</div>
+            <div class="val mono">${escapeHtml(st.isolation || '—')}${st.branch ? ' · ' + escapeHtml(st.branch) : ''}</div>
+          </div>
+          <div class="field">
+            <div class="label">Current step</div>
+            <div class="val">${escapeHtml(st.current_step || '—')}</div>
+          </div>
+          <div class="field">
+            <div class="label">Last update</div>
+            <div class="val">${fmtTime(st.updated_at)}</div>
+          </div>
+        </div>
+        <div class="pct-row">
+          <div class="mini-bar"><div class="mini-bar-fill ${st.status === 'merged' ? 'merged' : ''}" style="width:${pct}%"></div></div>
+          <div class="pct-num">${pct}%</div>
+        </div>
+        ${files || more ? `<div class="files">${files}${more}</div>` : ''}
+        ${st.message ? `<div class="status-msg">${escapeHtml(st.message)}</div>` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+function renderEvents(events) {
+  const host = $('events');
+  if (!events || !events.length) {
+    host.innerHTML = `<div class="empty">No events yet.</div>`;
+    return;
+  }
+  host.innerHTML = events.slice().reverse().map(e => {
+    const cls = e.level === 'error' ? 'error' : (e.agent === 'reviewer' ? 'review' : '');
+    return `
+      <div class="event ${cls}">
+        <div class="time">${fmtTime(e.ts)}</div>
+        <div class="who">${escapeHtml((e.agent || '').slice(0, 8))}</div>
+        <div class="msg">${escapeHtml(e.msg || '')}</div>
+      </div>
+    `;
+  }).join('');
+  host.scrollTop = 0;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// --- SSE connection with auto-reconnect ---
+let knownEvents = [];
+function connect() {
+  const es = new EventSource('/api/stream');
+  es.onopen = () => { connDot.classList.add('on'); connLabel.textContent = 'live'; };
+  es.onerror = () => { connDot.classList.remove('on'); connLabel.textContent = 'reconnecting…'; es.close(); setTimeout(connect, 2000); };
+  es.addEventListener('state', (e) => { try { renderState(JSON.parse(e.data)); } catch {} });
+  es.addEventListener('events', (e) => {
+    try {
+      const incoming = JSON.parse(e.data);
+      // Merge by (ts + agent + msg) to avoid dupes on reconnect
+      const seen = new Set(knownEvents.map(x => `${x.ts}|${x.agent}|${x.msg}`));
+      for (const ev of incoming) {
+        const k = `${ev.ts}|${ev.agent}|${ev.msg}`;
+        if (!seen.has(k)) { knownEvents.push(ev); seen.add(k); }
+      }
+      if (knownEvents.length > 500) knownEvents = knownEvents.slice(-500);
+      renderEvents(knownEvents);
+    } catch {}
+  });
+}
+connect();
+</script>
+
+</body>
+</html>

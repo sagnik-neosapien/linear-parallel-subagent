@@ -1,0 +1,13 @@
+{
+  "name": "linear-parallel-subagents-dashboard",
+  "version": "1.0.0",
+  "description": "Localhost dashboard for tracking parallel Claude Code subagents",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
